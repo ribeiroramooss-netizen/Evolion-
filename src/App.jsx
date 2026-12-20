@@ -559,6 +559,36 @@ const CSS = `
  .rt.light .ob-tile{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.07)}
  .rt.light .ob-tile.wide{background:linear-gradient(160deg,#FFE9DC,#fff 70%)}
  .rt.light .ob-bar{background:#E4E4E7}
+ .rt .page-title{font-size:26px;font-weight:600;letter-spacing:-.03em}
+ .rt .sub-chip{margin:2px 0 14px}
+ .rt .lvl{padding:6px 0 2px}
+ .rt .lvl-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+ .rt .lvl-title{margin:0;font-size:26px;line-height:1.1;font-weight:600;letter-spacing:-.03em}
+ .rt .lvl-xp{font-size:12px;font-weight:500;color:#A1A1AA}
+ .rt .lvl-row{display:flex;align-items:center;gap:12px}
+ .rt .lvl-row .hero-chip{flex:0 0 auto;padding:6px 12px;font-size:13px}
+ .rt .xp-bar{flex:1;min-width:40px;height:6px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden}
+ .rt .xp-bar i{display:block;height:100%;border-radius:9999px;background:linear-gradient(90deg,#FF8A3D,#FF4B14);transition:width .4s ease}
+ .rt .bento{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .rt .tile{min-height:92px;padding:12px;border-radius:22px;gap:4px}
+ .rt .tile.big{grid-row:auto;grid-column:auto}
+ .rt .tile.wide{grid-column:1/-1;min-height:0;padding:10px 16px}
+ .rt .tile .t-label{font-size:12px;gap:5px}
+ .rt .tile .t-label svg{width:14px;height:14px}
+ .rt .tile .t-value{font-size:20px}
+ .rt .tile.wide .t-value{font-size:20px}
+ .rt .tile .t-value .unit{font-size:11px}
+ .rt .tile.big .t-value b,.rt .tile.big .t-value span{display:block;font-size:17px;line-height:1.1}
+ .rt .tile.big .t-value .unit{font-size:17px}
+ .rt .tile .t-extra{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .rt .day span:first-child{font-size:12px}
+ .rt .nav{gap:2px;padding:6px}
+ .rt .nav-btn{width:46px;height:46px;transition:width .25s ease,background .2s}
+ .rt .nav-btn[aria-current=page]{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;padding:0 18px}
+ .rt .nav-btn[aria-current=page] .sr{position:static;width:auto;height:auto;margin:0;clip:auto;overflow:visible;font-size:14px;font-weight:600;color:#fff}
+ .rt .main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ .rt.light .lvl-xp{color:#52525B}
+ .rt.light .xp-bar{background:rgba(0,0,0,.1)}
 `;
 const IconBtn = ({ icon: I, label, className = "", filled, ...p }) => (
   <button type="button" aria-label={label} title={label} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:text-white ${filled ? "text-white" : "text-zinc-400"} ${className}`} {...p}><I size={20} fill={filled ? "currentColor" : "none"} /></button>
@@ -1373,7 +1403,7 @@ function DateStrip({ day, setDay, today }) {
     <div ref={ref} className="hide-scroll flex gap-1.5 overflow-x-auto">
       {Array.from({ length: 21 }, (_, i) => add(first, i)).map((k) => (
         <button type="button" key={k} onClick={() => setDay(k)} aria-pressed={k === day} aria-label={date(k).toLocaleDateString("pt-BR")} className={`day ${k === day ? "on" : ""}`}>
-          <span>{WD[date(k).getDay()].charAt(0).toUpperCase()}</span>
+          <span>{WD[date(k).getDay()]}</span>
           <b>{date(k).getDate()}</b>
           <span className={k === today ? "dot" : "h-1"} />
         </button>
@@ -1399,15 +1429,21 @@ function Today({ data, update, day, setDay, today, query, filter, open, goTo, se
   const counted = items.filter((i) => !i.quit), done = counted.filter((i) => i.s === "done").length;
   return (
     <div className="space-y-4">
-      <Hero eyebrow="Seu progresso" title={`Nível ${g.level}`} icon={Flame} chip={`${g.streak} ${g.streak === 1 ? "dia" : "dias"} de ofensiva`} />
+      <section aria-label="Seu progresso" className="lvl">
+        <div className="lvl-top"><h1 className="lvl-title">Nível {g.level}</h1><span className="lvl-xp">{fmt(g.into)}/{fmt(g.band)} XP</span></div>
+        <div className="lvl-row">
+          <p className="hero-chip"><Flame size={16} /><span>{g.streak} {g.streak === 1 ? "dia" : "dias"} de ofensiva</span></p>
+          <div className="xp-bar" role="progressbar" aria-label="Progresso de XP" aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.pct}><i style={{ width: `${g.pct}%` }} /></div>
+        </div>
+      </section>
       <DateStrip day={day} setDay={setDay} today={today} />
+      <Summary data={data} today={today} goTo={goTo} />
       <div className="flex items-center justify-between gap-3">
-        <h2 className="min-w-0 flex-1 text-3xl font-medium tracking-tight">{day === today ? "Hoje" : WD[date(day).getDay()]}</h2>
+        <h2 className="min-w-0 flex-1 whitespace-nowrap text-xl font-medium tracking-tight">{day === today ? "Execução de hoje" : `Execução de ${WD[date(day).getDay()]}`}</h2>
         <IconBtn icon={Search} label="Buscar e filtrar" aria-pressed={searching} onClick={onSearch} />
         <IconBtn icon={Calendar} label="Escolher data" onClick={onPickDate} />
         <button type="button" onClick={() => goTo("Hábitos")} className="fire text-sm font-medium">Ver tudo</button>
       </div>
-      <Summary data={data} today={today} goTo={goTo} />
       <p className="-mt-2 text-xs text-zinc-400">{date(day).toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}: {done} de {counted.length} concluídos{day > today && ". Hábitos futuros só podem ser marcados na data."}</p>
       <div className="space-y-2.5">
         {items.length === 0 && (query || filter !== "Tudo" ? <Empty>Nenhum item encontrado.</Empty>
@@ -2781,7 +2817,7 @@ function AppMain({ prefs, setPrefs }) {
       <style>{CSS}</style>
       <div className="phone glow relative flex h-full w-full max-w-md flex-col overflow-hidden sm:rounded-3xl sm:border sm:border-zinc-800">
         <header className="topbar">
-          <p className="greet">{greeting}</p>
+          {tab === "Hoje" ? <p className="greet">{greeting}</p> : <h1 className="greet page-title">{heroOf.title}</h1>}
           {tab !== "Hoje" && <IconBtn icon={Search} label="Buscar e filtrar" aria-pressed={searching} onClick={toggleSearch} />}
           <button type="button" aria-label="Adicionar" onClick={() => setSheet({ type: "add" })} className="pill-new active:scale-95"><Plus size={18} strokeWidth={2.5} />Novo</button>
           <button type="button" aria-label="Perfil" onClick={() => setSheet({ type: "profile" })} className="avatar active:scale-95"><User size={22} /></button>
@@ -2790,7 +2826,7 @@ function AppMain({ prefs, setPrefs }) {
           {tab === "Hoje" && <div className="flex gap-2">{["Tudo", "Hábitos", "Tarefas"].map((f) => <Btn key={f} ghost={filter !== f} onClick={() => setFilter(f)}>{f}</Btn>)}</div>}</div>}
         <main key={tab} className="main">
           {failed && <p role="alert" className="pb-2 text-sm">Não foi possível salvar neste navegador.</p>}
-          {tab !== "Hoje" && <Hero {...heroOf} />}
+          {tab !== "Hoje" && <p className="hero-chip sub-chip">{heroOf.icon && <heroOf.icon size={16} />}<span>{heroOf.chip}</span></p>}
           {tab === "Hoje" && <Today {...p} day={day} setDay={setDay} filter={filter} goTo={goTo} searching={searching} onSearch={toggleSearch} onPickDate={pickDate} />}
           {tab === "Hábitos" && <Habits {...p} />}
           {tab === "Metas" && <Goals {...p} />}
