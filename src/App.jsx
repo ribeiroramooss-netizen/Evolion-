@@ -5,9 +5,17 @@ import {
   GraduationCap, Headphones, Utensils, Flame, Heart, Gamepad2, Droplet, Dumbbell, BookOpen,
   Link2, CheckCircle2, BarChart3, ChevronsDownUp, ChevronsUpDown, ChevronLeft, ChevronRight,
   Undo2, CalendarCheck, Repeat, Target, Activity, Wallet, Archive, Trash2, ArrowUpRight, ArrowDownRight,
-  Home, Car, ShoppingCart, Briefcase, Settings, Pencil, User, Camera, Star, Download, Upload, Copy, FileText, RotateCcw,
+  Home, Car, ShoppingCart, Briefcase, Settings, Pencil, User, Camera, Star, Download, Upload, Copy, FileText, RotateCcw, Footprints, Apple, Pill, Moon, Smile, Brain, Laptop, ListChecks, Music, Sun, Trophy,
 } from "lucide-react";
 
+const ICON_SET = [
+  ["gym", Dumbbell, "Treino"], ["run", Footprints, "Corrida"], ["heart", Heart, "Coração"], ["water", Droplet, "Água"], ["food", Apple, "Comida"],
+  ["pill", Pill, "Remédio"], ["sleep", Moon, "Sono"], ["tooth", Smile, "Dentes"], ["mind", Brain, "Meditação"], ["book", BookOpen, "Livro"],
+  ["study", GraduationCap, "Estudo"], ["work", Briefcase, "Trabalho"], ["laptop", Laptop, "Computador"], ["clock", Clock, "Relógio"], ["target", Target, "Meta"],
+  ["checklist", ListChecks, "Checklist"], ["write", Pencil, "Escrita"], ["fire", Flame, "Fogo"], ["music", Music, "Música"], ["game", Gamepad2, "Lazer"],
+  ["home", Home, "Casa"], ["sun", Sun, "Sol"], ["money", Wallet, "Dinheiro"], ["ban", Ban, "Evitar"], ["star", Star, "Estrela"], ["trophy", Trophy, "Troféu"],
+];
+const ICON_OF = Object.fromEntries(ICON_SET.map(([k, C]) => [k, C]));
 const EMOJI = { ban: "🚫", clock: "⏰", study: "🎓", music: "🎧", food: "🍽️", fire: "🔥", heart: "❤️", game: "🎮", water: "💧", gym: "💪", book: "📖", work: "📋", tooth: "🦷" };
 const r1 = (v) => Math.round(v * 10) / 10;
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -267,7 +275,7 @@ const progressOf = (data, today) => {
 
 /* ---------- dados iniciais (vazios), validação e backup ---------- */
 const emptyData = () => ({
-  habits: [], tasks: [], goals: [], meals: [], txs: [], favorites: [], plans: [], profile: { name: "", weight: null, height: null, birth: "", onboarded: false },
+  habits: [], tasks: [], goals: [], meals: [], txs: [], favorites: [], plans: [], profile: { name: "", weight: null, height: null, birth: "", avatar: "", onboarded: false },
   water: {}, waterGoal: 2000, kcalGoal: 2000, workout: {}, waterShortcuts: [200, 300, 500, 1000], macroGoals: null, sleep: {}, sleepGoal: 480, restDays: [],
 });
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -318,7 +326,7 @@ const normalize = (raw) => {
     profile: (() => {
       const r = isObj(raw.profile) ? raw.profile : {}, pick = (v, list) => list.includes(v) ? v : "";
       return { name: isStr(r.name) ? r.name.slice(0, 40) : "", weight: isNum(r.weight) && r.weight >= 30 && r.weight <= 300 ? r.weight : null, height: isNum(r.height) && r.height >= 100 && r.height <= 250 ? r.height : null, birth: isStr(r.birth) && ageOf(r.birth) !== null ? r.birth : "",
-        sex: pick(r.sex, ["M", "F"]), age: isNum(r.age) && r.age >= 12 && r.age <= 100 ? Math.round(r.age) : null, focus: pick(r.focus, FOCUS.map((x) => x[0])), goal: pick(r.goal, GOALS.map((x) => x[0])), activity: pick(r.activity, ACTIVITY.map((x) => x[0])), sport: isStr(r.sport) ? r.sport.slice(0, 40) : "", onboarded: r.onboarded === true };
+        sex: pick(r.sex, ["M", "F"]), age: isNum(r.age) && r.age >= 12 && r.age <= 100 ? Math.round(r.age) : null, focus: pick(r.focus, FOCUS.map((x) => x[0])), goal: pick(r.goal, GOALS.map((x) => x[0])), activity: pick(r.activity, ACTIVITY.map((x) => x[0])), sport: isStr(r.sport) ? r.sport.slice(0, 40) : "", avatar: isStr(r.avatar) && r.avatar.length < 400000 && /^data:image\/(jpeg|png|webp);base64,/.test(r.avatar) ? r.avatar : "", onboarded: r.onboarded === true };
     })(),
     waterGoal: raw.waterGoal >= 250 ? raw.waterGoal : 2000,
     waterShortcuts: Array.isArray(raw.waterShortcuts) && raw.waterShortcuts.length <= 12 && raw.waterShortcuts.every((n) => isNum(n) && n >= 1 && n <= 5000) ? raw.waterShortcuts : [200, 300, 500, 1000],
@@ -456,6 +464,8 @@ const CSS = `
  .rt .auth-or{display:flex;align-items:center;gap:12px;margin:18px 0 14px;font-size:12px;color:#71717A}
  .rt .auth-or span{height:1px;flex:1;background:rgba(255,255,255,.08)}
  .rt .auth-social{display:flex;flex-direction:column;gap:10px}
+ .rt .auth-social>*:last-child{margin-bottom:0}
+ .rt .auth-or{margin:16px 0 12px}
  .rt .auth-demo{align-self:center;border:0;background:none;padding:8px 12px;font-size:12px;color:#71717A;text-decoration:underline}
  .rt .hide-scroll{scrollbar-width:none}.rt .hide-scroll::-webkit-scrollbar{display:none}
  .rt button:focus-visible,.rt .field:focus-visible{outline:2px solid #FF3B00;outline-offset:2px}
@@ -589,11 +599,39 @@ const CSS = `
  .rt .main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
  .rt.light .lvl-xp{color:#52525B}
  .rt.light .xp-bar{background:rgba(0,0,0,.1)}
+ .rt .avatar-img{width:100%;height:100%;border-radius:9999px;object-fit:cover}
+ .rt .avatar{overflow:hidden;padding:0}
+ .rt.light .avatar-big{background:#EDEDF0}
+ .rt.light .avatar-badge{border-color:#F5F5F7}
+ .rt .avatar-pick{display:flex;flex-direction:column;align-items:center;gap:6px;margin:4px 0 24px}
+ .rt .avatar-wrap{position:relative;flex-shrink:0}
+ .rt .avatar-big{display:grid;place-items:center;width:100%;height:100%;aspect-ratio:1/1;border-radius:9999px;overflow:hidden;flex-shrink:0;background:#1B1B1F;color:#A1A1AA;border:2px solid rgba(255,90,31,.55);box-shadow:0 0 24px rgba(255,90,31,.2);padding:0;cursor:pointer}
+ .rt .avatar-big img{width:100%;height:100%;max-width:none;object-fit:cover;display:block}
+ .rt .avatar-badge{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:30px;height:30px;border-radius:9999px;background:linear-gradient(145deg,#FF6A2B,#E8400C);color:#fff;border:2px solid #050505;pointer-events:none}
+ .rt .icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+ .rt .icon-opt{display:grid;place-items:center;aspect-ratio:1/1;border-radius:16px;background:#1B1B1F;color:#D4D4D8;border:1.5px solid transparent;cursor:pointer}
+ .rt .icon-opt.on{background:rgba(255,90,31,.16);border-color:#FF5A1F;color:#FF8A3D}
+ .rt .icon-circle svg{color:#FF8A3D}
+ .rt.light .icon-opt{background:#EDEDF0;color:#3F3F46}
+ .rt.light .icon-opt.on{background:#FFE9DC;color:#E8400C}
+ .rt.light .avatar-badge{border-color:#F5F5F7}
+ .crop-modal{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit}
+ .crop-card{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff}
+ .crop-card h3{margin:0;font-size:20px;font-weight:600}
+ .crop-card p{margin:-8px 0 0;font-size:13px;color:#A1A1AA;text-align:center}
+ .crop-stage{position:relative;overflow:hidden;border-radius:12px;background:#000;touch-action:none;cursor:grab;user-select:none}
+ .crop-stage img{position:absolute;left:50%;top:50%;max-width:none;transform-origin:center;pointer-events:none}
+ .crop-mask{position:absolute;inset:0;border-radius:9999px;box-shadow:0 0 0 999px rgba(0,0,0,.62);border:2px solid #FF5A1F;pointer-events:none}
+ .crop-zoom{width:100%;max-width:300px;accent-color:#FF5A1F}
+ .crop-actions{display:flex;gap:10px;width:100%}
+ .crop-actions button{flex:1;padding:14px;border-radius:9999px;font-size:15px;font-weight:700;border:0;cursor:pointer}
+ .crop-cancel{background:#27272A;color:#fff}
+ .crop-save{color:#fff}
 `;
 const IconBtn = ({ icon: I, label, className = "", filled, ...p }) => (
   <button type="button" aria-label={label} title={label} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:text-white ${filled ? "text-white" : "text-zinc-400"} ${className}`} {...p}><I size={20} fill={filled ? "currentColor" : "none"} /></button>
 );
-const Square = ({ icon }) => <span className="icon-circle" aria-hidden="true">{EMOJI[icon] || "🎯"}</span>;
+const Square = ({ icon }) => { const C = ICON_OF[icon] || Target; return <span className="icon-circle" aria-hidden="true"><C size={22} /></span>; };
 const NAMES = { done: "Concluído", fail: "Falhado", partial: "Em andamento", pending: "Pendente" };
 const Status = ({ s, label, onClick, disabled, rest }) => (
   <button type="button" onClick={onClick} disabled={disabled} aria-label={`${label}: ${NAMES[s]}`}
@@ -860,6 +898,12 @@ function Form({ fields, submit, onSubmit }) {
           </label>
           <Btn ghost className="w-full" onClick={() => { set(f.k, localInput(Date.now())); set(f.k + "Now", true); }}>Começar agora</Btn>
         </div>
+      ) : f.type === "icons" ? (
+        <div key={f.k} className="space-y-1 text-xs font-medium text-zinc-400">{f.label}
+          <div className="icon-grid" role="group" aria-label={f.label}>
+            {ICON_SET.map(([k, C, l]) => <button type="button" key={k} title={l} aria-label={l} aria-pressed={v[f.k] === k} className={`icon-opt${v[f.k] === k ? " on" : ""}`} onClick={() => set(f.k, k)}><C size={22} /></button>)}
+          </div>
+        </div>
       ) : f.type === "days" ? (
         <div key={f.k} className="space-y-1 text-xs font-medium text-zinc-400">{f.label}
           <div className="grid grid-cols-7 gap-1">
@@ -888,7 +932,7 @@ function Form({ fields, submit, onSubmit }) {
     </div>
   );
 }
-const iconField = (init) => ({ k: "icon", label: "Ícone", init: init || "book", options: [["tooth", "Dentes"], ["book", "Livro"], ["water", "Água"], ["gym", "Treino"], ["fire", "Fogo"], ["study", "Estudo"], ["work", "Trabalho"], ["music", "Música"], ["heart", "Coração"], ["food", "Comida"], ["game", "Lazer"], ["ban", "Evitar"], ["clock", "Relógio"]] });
+const iconField = (init) => ({ k: "icon", label: "Ícone", type: "icons", init: init || "book", options: ICON_SET.map(([k, , l]) => [k, l]) });
 const text = (n) => n === undefined ? undefined : String(n).replace(".", ",");
 const opts = (list) => list.map((c) => [c, c]);
 // cria o item ou, se já existir, atualiza
@@ -2161,7 +2205,7 @@ const TERMS = [
   "O Evolion é um app de organização pessoal (hábitos, metas, saúde e finanças). Ele não oferece aconselhamento médico, nutricional, financeiro ou jurídico.",
   "Calorias, macronutrientes, metas e leituras por IA são estimativas aproximadas (tabela TACO, fórmula de Mifflin-St Jeor e modelos de IA que podem errar). Use como referência e consulte um profissional.",
   "Você é responsável por manter backups dos seus dados e pela guarda da senha de bloqueio. O app é fornecido \"como está\", sem garantia de funcionamento ininterrupto.",
-  "Idade mínima: o uso do Evolion é permitido apenas para maiores de 18 anos. Ao criar a conta, você declara ter 18 anos ou mais e se compromete a manter seus dados de acesso em sigilo.",
+  "Idade mínima: o uso do Evolion é permitido apenas para maiores de 16 anos. Ao criar a conta, você declara ter 16 anos ou mais e se compromete a manter seus dados de acesso em sigilo.",
   "Você pode encerrar sua conta e apagar todos os seus dados a qualquer momento em Configurações > Conta.",
 ];
 const PRIVACY = [
@@ -2169,7 +2213,7 @@ const PRIVACY = [
   "Ao escanear um prato, a foto é enviada ao nosso servidor (Supabase) e, de lá, a um provedor de IA (OpenRouter) apenas para identificar os alimentos. Ela não é guardada por nós e o provedor segue a política de privacidade dele. Você pode evitar isso cadastrando a refeição manualmente.",
   "A senha de bloqueio é guardada apenas como um código (hash) neste aparelho. Ela trava o acesso ao app, mas não criptografa os dados armazenados.",
   "Backups exportados são arquivos seus: guarde-os em local seguro. Você pode apagar tudo a qualquer momento em Segurança e Dados > Resetar dados.",
-  "LGPD: tratamos apenas os dados necessários para o funcionamento do app, com base no seu consentimento. Coletamos a data de nascimento somente para verificar a idade mínima de 18 anos e calcular sua idade. Você pode, a qualquer momento, acessar e corrigir seus dados no Perfil, exportá-los em Backup e restauração, revogar o consentimento e eliminar a conta e todos os dados em Configurações > Conta > Excluir minha conta permanentemente.",
+  "LGPD: tratamos apenas os dados necessários para o funcionamento do app, com base no seu consentimento. Coletamos a data de nascimento somente para verificar a idade mínima de 16 anos e calcular sua idade. Você pode, a qualquer momento, acessar e corrigir seus dados no Perfil, exportá-los em Backup e restauração, revogar o consentimento e eliminar a conta e todos os dados em Configurações > Conta > Excluir minha conta permanentemente.",
 ];
 const FAQ = [
   ["Como faço backup?", "Em Segurança e Dados, toque em Backup e restauração. Exporte o arquivo .json e guarde-o; para voltar, use Importar Backup."],
@@ -2200,6 +2244,7 @@ function Profile({ data, update, today, close, open }) {
 
       <SectionTitle>Perfil e dados físicos</SectionTitle>
       <section className="card space-y-3 p-4" aria-label="Perfil e dados físicos">
+        <AvatarPicker value={pr.avatar} onChange={(v) => update((d) => ({ ...d, profile: { ...d.profile, avatar: v } }))} />
         <div className="text-center">
           <p className="break-words text-xl font-bold">{data.profile.name || "Seu nome"}</p>
           <p className="text-sm font-semibold" style={{ color: BRAND }}>Nível {g.level}</p>
@@ -2635,7 +2680,7 @@ function Splash({ onDone }) {
   useEffect(() => {
     let raf = 0, timer = 0, dead = false;
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const finish = () => { if (dead) return; setOut(true); timer = setTimeout(onDone, SP_FADE); };
+  const finish = () => { if (dead) return; setOut(true); timer = setTimeout(onDone, SP_FADE); };
     if (reduce) { spRender(svg.current, SP_TOTAL); timer = setTimeout(finish, 500); }
     else {
       const t0 = performance.now();
@@ -2665,6 +2710,72 @@ function Splash({ onDone }) {
   );
 }
 
+/* ---------- foto de perfil ---------- */
+function AvatarCropper({ src, onCancel, onSave }) {
+  const S = Math.min(300, (typeof window !== "undefined" ? window.innerWidth : 360) - 64), OUT = 320;
+  const [img, setImg] = useState(null), [z, setZ] = useState(1), [pos, setPos] = useState({ x: 0, y: 0 });
+  const pts = useRef(new Map()), last = useRef({ d: 0, z: 1 });
+  useEffect(() => { const im = new Image(); im.onload = () => setImg(im); im.src = src; }, [src]);
+  const base = img ? S / Math.min(img.naturalWidth, img.naturalHeight) : 1;
+  const clamp = (p, zz) => { if (!img) return p; const mx = Math.max(0, (img.naturalWidth * base * zz - S) / 2), my = Math.max(0, (img.naturalHeight * base * zz - S) / 2); return { x: Math.min(mx, Math.max(-mx, p.x)), y: Math.min(my, Math.max(-my, p.y)) }; };
+  const setZoom = (nz) => { const zz = Math.min(3, Math.max(1, nz)); setZ(zz); setPos((p) => clamp(p, zz)); };
+  const dist = () => { const a = [...pts.current.values()]; return a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0; };
+  const down = (e) => { e.currentTarget.setPointerCapture(e.pointerId); pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); last.current = { d: dist(), z }; };
+  const move = (e) => {
+    const old = pts.current.get(e.pointerId); if (!old) return;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size > 1) { const d = dist(); if (last.current.d > 0) setZoom(last.current.z * (d / last.current.d)); return; }
+    setPos((p) => clamp({ x: p.x + e.clientX - old.x, y: p.y + e.clientY - old.y }, z));
+  };
+  const up = (e) => { pts.current.delete(e.pointerId); last.current = { d: dist(), z }; };
+  const save = () => {
+    if (!img) return;
+    const c = document.createElement("canvas"); c.width = c.height = OUT;
+    const ctx = c.getContext("2d"), k = OUT / S, dw = img.naturalWidth * base * z, dh = img.naturalHeight * base * z;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, OUT, OUT);
+    ctx.drawImage(img, (S / 2 - dw / 2 + pos.x) * k, (S / 2 - dh / 2 + pos.y) * k, dw * k, dh * k);
+    onSave(c.toDataURL("image/jpeg", 0.85));
+  };
+  const dw = img ? img.naturalWidth * base : 0, dh = img ? img.naturalHeight * base : 0;
+  return (
+    <div role="dialog" aria-label="Recortar foto" className="crop-modal">
+      <div className="crop-card">
+        <h3>Ajustar foto</h3>
+        <p>Arraste para mover e use o zoom ou a pinça.</p>
+        <div className="crop-stage" style={{ width: S, height: S }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={(e) => setZoom(z - e.deltaY / 500)}>
+          {img && <img src={src} alt="" draggable={false} style={{ width: dw, height: dh, transform: `translate(-50%,-50%) translate(${pos.x}px,${pos.y}px) scale(${z})` }} />}
+          <div className="crop-mask" />
+        </div>
+        <input type="range" min="1" max="3" step="0.01" value={z} aria-label="Zoom" onChange={(e) => setZoom(Number(e.target.value))} className="crop-zoom" />
+        <div className="crop-actions">
+          <button type="button" className="crop-cancel" onClick={onCancel}>Cancelar</button>
+          <button type="button" className="btn-main crop-save" disabled={!img} onClick={save}>Salvar foto</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function AvatarPicker({ value, onChange, size = 112, label = "Alterar foto de perfil" }) {
+  const ref = useRef(null), [err, setErr] = useState(""), [src, setSrc] = useState("");
+  const onFile = async (e) => {
+    const file = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!file) return;
+    try { setSrc(await compressImage(file, 1600, 0.9)); setErr(""); } catch (x) { setErr(x.message || "Não foi possível usar essa imagem."); }
+  };
+  return (
+    <div className="avatar-pick">
+      <div className="avatar-wrap" style={{ width: size, height: size }}>
+        <button type="button" aria-label={label} className="avatar-big" onClick={() => ref.current && ref.current.click()}>
+          {value ? <img src={value} alt="Foto de perfil" /> : <User size={size * 0.46} />}
+        </button>
+        <span className="avatar-badge" aria-hidden="true"><Camera size={14} /></span>
+      </div>
+      <input ref={ref} type="file" accept="image/*" hidden aria-label="Escolher foto de perfil" onChange={onFile} />
+      {err && <p role="alert" className="ob-err">{err}</p>}
+      {src && <AvatarCropper src={src} onCancel={() => setSrc("")} onSave={(d) => { onChange(d); setSrc(""); }} />}
+    </div>
+  );
+}
 /* ---------- onboarding (primeiro acesso) ---------- */
 const OB_ACT = [["sedentario", "Sedentário", 0], ["leve", "1 a 2x/semana", 2], ["moderado", "3 a 4x/semana", 3], ["intenso", "5x ou mais/semana", 5]];
 const OB_GOAL = [["emagrecer", "Perder gordura"], ["manter", "Manter peso"], ["ganhar", "Ganhar massa muscular"]];
@@ -2674,47 +2785,45 @@ const obPlan = (act, sport) => {
   const days = act === "intenso" ? [1, 2, 3, 4, 5] : act === "moderado" ? [1, 3, 5] : act === "leve" ? [1, 4] : [6];
   return { name: name || "Treino", days };
 };
-const obTargets = (f) => {
-  const peso = num(f.peso), t = calcTargets({ sexo: f.sexo, idade: Math.round(num(f.idade)), peso, altura: Math.round(num(f.altura)), atividade: f.act, objetivo: f.goal });
+const obTargets = (f, idade) => {
+  const peso = num(f.peso), t = calcTargets({ sexo: f.sexo, idade, peso, altura: Math.round(num(f.altura)), atividade: f.act, objetivo: f.goal });
   return { ...t, water: Math.max(250, Math.round((peso * 35) / 50) * 50), plan: obPlan(f.act, f.sport) };
 };
-function Onboarding({ prefs, update, initialName }) {
+const ObOpt = ({ on, onClick, children }) => <button type="button" aria-pressed={on} onClick={onClick} className={`ob-opt${on ? " on" : ""}`}>{children}</button>;
+const ObNum = ({ id, label, unit, mode = "numeric", max, value, onChange }) => <label className="ob-num"><span>{label}</span><div><input id={id} inputMode={mode} value={value} maxLength={max} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" autoComplete="off" /><em>{unit}</em></div></label>;
+function Onboarding({ prefs, update, initialName, knownAge }) {
   const [step, setStep] = useState(0), [err, setErr] = useState("");
-  const [f, setF] = useState({ name: initialName, focus: "", sexo: "M", idade: "", peso: "", altura: "", goal: "", act: "", sport: "", save: "" });
+  const [f, setF] = useState({ name: initialName, focus: "", sexo: "M", idade: "", peso: "", altura: "", goal: "", act: "", sport: "", avatar: "" });
   const set = (k, v) => { setF((x) => ({ ...x, [k]: v })); setErr(""); };
-  const TOTAL = 6;
+  const TOTAL = 5;
   const check = () => {
     if (step === 0 && !f.name.trim()) return "Digite como quer ser chamado.";
     if (step === 1 && !f.focus) return "Escolha um foco para continuar.";
     if (step === 2) {
-      const i = num(f.idade), p = num(f.peso), a = num(f.altura);
-      if (!(i >= 12 && i <= 100)) return "Informe uma idade entre 12 e 100 anos.";
+      const p = num(f.peso), a = num(f.altura);
+      if (knownAge === null) { const i = num(f.idade); if (!(i >= MIN_AGE && i <= 100)) return `Informe uma idade entre ${MIN_AGE} e 100 anos.`; }
       if (!(p >= 30 && p <= 300)) return "Informe um peso entre 30 e 300 kg.";
       if (!(a >= 100 && a <= 250)) return "Informe uma altura entre 100 e 250 cm.";
     }
     if (step === 3 && (!f.goal || !f.act)) return "Escolha sua meta e seu nível de treino.";
-    if (step === 4 && f.save.trim() && !(num(f.save) > 0)) return "Informe um valor maior que zero ou pule esta etapa.";
     return "";
   };
-  const next = (skip) => {
-    if (!skip) { const e = check(); if (e) { setErr(e); return; } }
-    if (skip) setF((x) => ({ ...x, save: "" }));
+  const next = () => {
+    const e = check(); if (e) { setErr(e); return; }
     setStep(step + 1); setErr("");
   };
   const back = () => { setStep(Math.max(0, step - 1)); setErr(""); };
+  const age = knownAge !== null ? knownAge : Math.round(num(f.idade));
   const finish = () => {
-    const t = obTargets(f), saving = num(f.save), plan = t.plan ? { id: uid(), name: t.plan.name, days: t.plan.days, exercises: [] } : null;
+    const t = obTargets(f, age), plan = t.plan ? { id: uid(), name: t.plan.name, days: t.plan.days, exercises: [] } : null;
     update((d) => ({
       ...d,
-      profile: { ...d.profile, name: f.name.trim().slice(0, 40), weight: r1(num(f.peso)), height: Math.round(num(f.altura)), sex: f.sexo, age: Math.round(num(f.idade)), focus: f.focus, goal: f.goal, activity: f.act, sport: f.sport.trim().slice(0, 40), onboarded: true },
+      profile: { ...d.profile, name: f.name.trim().slice(0, 40), weight: r1(num(f.peso)), height: Math.round(num(f.altura)), sex: f.sexo, age, focus: f.focus, goal: f.goal, activity: f.act, sport: f.sport.trim().slice(0, 40), avatar: f.avatar || d.profile.avatar || "", onboarded: true },
       kcalGoal: t.kcal, waterGoal: t.water, macroGoals: { protein: t.protein, carbs: t.carbs, fat: t.fat, fiber: t.fiber },
       plans: plan ? [...d.plans, plan] : d.plans,
-      goals: saving > 0 && f.save.trim() ? [...d.goals, { id: uid(), name: "Economizar por mês", term: "Curto prazo", total: saving, current: 0, step: Math.min(saving, Math.max(1, Math.round(saving / 10))), unit: "reais", link: "", photo: "", crop: null }] : d.goals,
     }));
   };
-  const Opt = ({ on, onClick, children }) => <button type="button" aria-pressed={on} onClick={onClick} className={`ob-opt${on ? " on" : ""}`}>{children}</button>;
-  const Num = ({ k, label, unit, mode = "numeric", max }) => <label className="ob-num"><span>{label}</span><div><input id={`ob-${k}`} inputMode={mode} value={f[k]} maxLength={max} onChange={(e) => set(k, e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" /><em>{unit}</em></div></label>;
-  const summary = step === 5 ? obTargets(f) : null;
+  const summary = step === 4 ? obTargets(f, age) : null;
   const goalName = (OB_GOAL.find((g) => g[0] === f.goal) || [])[1];
   return (
     <div className={`rt${prefs.theme === "light" ? " light" : ""} flex justify-center sm:p-4`}>
@@ -2726,32 +2835,29 @@ function Onboarding({ prefs, update, initialName }) {
         </div>
         <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={TOTAL} aria-valuenow={step + 1}><i style={{ width: `${((step + 1) / TOTAL) * 100}%` }} /></div>
         <div className="ob-body">
-          {step === 0 && <><h1>Como você gostaria de ser chamado?</h1><p>Vamos usar seu nome para deixar o app com a sua cara.</p>
+          {step === 0 && <><h1>Como você gostaria de ser chamado?</h1><p>Vamos usar seu nome para deixar o app com a sua cara. A foto é opcional.</p>
+            <AvatarPicker value={f.avatar} onChange={(v) => set("avatar", v)} />
             <input id="ob-name" className="ob-field" aria-label="Seu nome" autoFocus maxLength={40} value={f.name} onChange={(e) => set("name", e.target.value)} onKeyDown={(e) => e.key === "Enter" && next()} placeholder="Seu nome" /></>}
           {step === 1 && <><h1>Qual é o seu foco principal agora?</h1><p>Você pode mudar isso depois.</p>
-            <div className="ob-list">{FOCUS.map(([k, l]) => <Opt key={k} on={f.focus === k} onClick={() => set("focus", k)}>{l}</Opt>)}</div></>}
+            <div className="ob-list">{FOCUS.map(([k, l]) => <ObOpt key={k} on={f.focus === k} onClick={() => set("focus", k)}>{l}</ObOpt>)}</div></>}
           {step === 2 && <><h1>Seus dados para calcularmos suas metas:</h1>
-            <div className="ob-seg" role="group" aria-label="Sexo biológico">{[["M", "Masculino"], ["F", "Feminino"]].map(([k, l]) => <Opt key={k} on={f.sexo === k} onClick={() => set("sexo", k)}>{l}</Opt>)}</div>
-            <div className="ob-nums"><Num k="idade" label="Idade" unit="anos" max={3} /><Num k="peso" label="Peso atual" unit="kg" mode="decimal" max={6} /><Num k="altura" label="Altura" unit="cm" max={3} /></div></>}
+            <div className="ob-seg" role="group" aria-label="Sexo biológico">{[["M", "Masculino"], ["F", "Feminino"]].map(([k, l]) => <ObOpt key={k} on={f.sexo === k} onClick={() => set("sexo", k)}>{l}</ObOpt>)}</div>
+            <div className="ob-nums">{knownAge === null && <ObNum id="ob-idade" label="Idade" unit="anos" max={3} value={f.idade} onChange={(v) => set("idade", v)} />}<ObNum id="ob-peso" label="Peso atual" unit="kg" mode="decimal" max={6} value={f.peso} onChange={(v) => set("peso", v)} /><ObNum id="ob-altura" label="Altura" unit="cm" max={3} value={f.altura} onChange={(v) => set("altura", v)} /></div></>}
           {step === 3 && <><h1>Qual sua meta física e nível de treino?</h1>
-            <p className="ob-label">Meta</p><div className="ob-list">{OB_GOAL.map(([k, l]) => <Opt key={k} on={f.goal === k} onClick={() => set("goal", k)}>{l}</Opt>)}</div>
-            <p className="ob-label">Nível de atividade</p><div className="ob-grid">{OB_ACT.map(([k, l]) => <Opt key={k} on={f.act === k} onClick={() => set("act", k)}>{l}</Opt>)}</div>
+            <p className="ob-label">Meta</p><div className="ob-list">{OB_GOAL.map(([k, l]) => <ObOpt key={k} on={f.goal === k} onClick={() => set("goal", k)}>{l}</ObOpt>)}</div>
+            <p className="ob-label">Nível de atividade</p><div className="ob-grid">{OB_ACT.map(([k, l]) => <ObOpt key={k} on={f.act === k} onClick={() => set("act", k)}>{l}</ObOpt>)}</div>
             <p className="ob-label">Qual treino você pratica? <span>(opcional)</span></p>
             <input id="ob-sport" className="ob-field" aria-label="Qual treino você pratica?" maxLength={40} value={f.sport} onChange={(e) => set("sport", e.target.value)} placeholder="Ex.: Musculação, Muay Thai, Corrida" /></>}
-          {step === 4 && <><h1>Quer definir uma meta de economia mensal?</h1><p>Criamos uma meta em Metas para você acompanhar. Opcional.</p>
-            <label className="ob-num"><span>Valor por mês</span><div><em>R$</em><input id="ob-save" inputMode="decimal" value={f.save} onChange={(e) => set("save", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0,00" /></div></label></>}
-          {step === 5 && summary && <><h1>Seu plano está pronto!</h1><p>Calculado com base nas suas respostas. Você pode ajustar tudo depois.</p>
+          {step === 4 && summary && <><h1>Seu plano está pronto!</h1><p>Calculado com base nas suas respostas. Você pode ajustar tudo depois.</p>
             <div className="ob-bento">
               <div className="ob-tile wide"><small>Calorias diárias</small><b data-t="kcal">{fmt(summary.kcal)}<span> kcal</span></b><em>{goalName}</em></div>
               <div className="ob-tile"><small>Água por dia</small><b data-t="water">{(summary.water / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}<span> L</span></b><em>35 ml por kg</em></div>
               <div className="ob-tile"><small>Treino principal</small><b data-t="plan" className="sm">{summary.plan ? summary.plan.name : "A definir"}</b><em>{summary.plan ? summary.plan.days.map((d) => WD[d]).join(", ") : "Sem treino por enquanto"}</em></div>
-              {num(f.save) > 0 && <div className="ob-tile wide"><small>Economia mensal</small><b className="sm">{brl(num(f.save))}</b></div>}
             </div></>}
           {err && <p className="ob-err" role="alert">{err}</p>}
         </div>
         <div className="ob-foot">
-          {step === 4 && <button type="button" className="ob-skip" onClick={() => next(true)}>Pular esta etapa</button>}
-          {step < 5 ? <button type="button" className="btn-main ob-cta" onClick={() => next()}>Continuar</button> : <button type="button" className="btn-main ob-cta" onClick={finish}>Começar minha evolução</button>}
+          {step < 4 ? <button type="button" className="btn-main ob-cta" onClick={() => next()}>Continuar</button> : <button type="button" className="btn-main ob-cta" onClick={finish}>Começar minha evolução</button>}
         </div>
       </div>
     </div>
@@ -2811,7 +2917,7 @@ function AppMain({ prefs, setPrefs }) {
     "Saúde": { eyebrow: "Seu bem-estar", title: "Saúde", icon: Heart, chip: "Alimentação, água e descanso" },
     "Finanças": { eyebrow: "Seu dinheiro", title: "Finanças", icon: Wallet, chip: "Entradas e saídas em um só lugar" } }[tab];
   const needsOnboarding = !ENV.SKIP_ONBOARDING && !data.profile.onboarded && !["habits", "tasks", "goals", "meals", "txs", "plans"].some((k) => data[k].length) && Object.keys(data.workout).length === 0;
-  if (needsOnboarding) return <Onboarding prefs={prefs} update={update} initialName={((data.profile.name || (account && account.name) || "").trim().split(/\s+/)[0]) || ""} />;
+  if (needsOnboarding) return <Onboarding prefs={prefs} update={update} knownAge={(() => { const a = ageOf(data.profile.birth); return a !== null ? a : account && account.birth ? ageOf(account.birth) : null; })()} initialName={((data.profile.name || (account && account.name) || "").trim().split(/\s+/)[0]) || ""} />;
   return (
     <div className={`rt${prefs.theme === "light" ? " light" : ""} flex justify-center sm:p-4`}>
       <style>{CSS}</style>
@@ -2820,7 +2926,7 @@ function AppMain({ prefs, setPrefs }) {
           {tab === "Hoje" ? <p className="greet">{greeting}</p> : <h1 className="greet page-title">{heroOf.title}</h1>}
           {tab !== "Hoje" && <IconBtn icon={Search} label="Buscar e filtrar" aria-pressed={searching} onClick={toggleSearch} />}
           <button type="button" aria-label="Adicionar" onClick={() => setSheet({ type: "add" })} className="pill-new active:scale-95"><Plus size={18} strokeWidth={2.5} />Novo</button>
-          <button type="button" aria-label="Perfil" onClick={() => setSheet({ type: "profile" })} className="avatar active:scale-95"><User size={22} /></button>
+          <button type="button" aria-label="Perfil" onClick={() => setSheet({ type: "profile" })} className="avatar active:scale-95">{data.profile.avatar ? <img src={data.profile.avatar} alt="" className="avatar-img" /> : <User size={22} />}</button>
         </header>
         {searching && <div className="space-y-2 px-4 pb-3"><input autoFocus className="field" aria-label="Buscar" placeholder={`Buscar em ${tab}`} value={query} onChange={(e) => setQuery(e.target.value)} />
           {tab === "Hoje" && <div className="flex gap-2">{["Tudo", "Hábitos", "Tarefas"].map((f) => <Btn key={f} ghost={filter !== f} onClick={() => setFilter(f)}>{f}</Btn>)}</div>}</div>}
@@ -2870,8 +2976,8 @@ const ENV = {
 };
 const ENABLE_DEMO_MODE = ENV.ENABLE_DEMO_MODE === true || ENV.ENABLE_DEMO_MODE === "true"; // padrão: desligado
 const TERMS_VERSION = "1.0";
-const MIN_AGE = 18; // idade mínima (LGPD / política do app); o gatilho SQL aplica a mesma regra no servidor
-const AGE_MSG = "O Evolion é permitido apenas para maiores de 18 anos. Que pena! Volte quando completar a maioridade.";
+const MIN_AGE = 16; // idade mínima (LGPD / política do app); o gatilho SQL aplica a mesma regra no servidor
+const AGE_MSG = "O Evolion é permitido apenas para maiores de 16 anos. Que pena! Volte quando completar a idade mínima.";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 // idade em anos completos a partir de "AAAA-MM-DD"; null se a data for inválida, futura ou absurda
@@ -2960,7 +3066,7 @@ const supabaseAuthProvider = {
     if (error || !data || !data.user) return { ok: false, code: error ? (failCode(error) === "failed" ? "invalid" : failCode(error)) : "invalid" };
     return { ok: true, session: sessionFrom(data.user, await fetchProfile(sb, data.user.id)) };
   },
-  // data de nascimento e aceite vão nos metadados; o gatilho handle_new_user (SQL) valida 18+ e grava em profiles
+  // data de nascimento e aceite vão nos metadados; o gatilho handle_new_user (SQL) valida 16+ e grava em profiles
   async signUp({ name, birth, email, password }) {
     const sb = getSb(); if (!sb) return { ok: false, code: "not_configured" };
     const age = ageOf(birth); if (age === null || age < MIN_AGE) return { ok: false, code: "underage" };
@@ -2971,6 +3077,7 @@ const supabaseAuthProvider = {
     return { ok: true, session: sessionFrom(data.user, await fetchProfile(sb, data.user.id)) };
   },
   async signInWithProvider(kind) {
+    if (kind !== "google") return { ok: false, code: "unavailable" };
     const sb = getSb(); if (!sb) return { ok: false, code: "not_configured" };
     const redirectTo = redirectUrl(); if (!redirectTo) return { ok: false, code: "redirect" };
     const { error } = await sb.auth.signInWithOAuth({ provider: kind, options: { redirectTo } });
@@ -3114,8 +3221,8 @@ const AUTH_MSGS = {
   network: "Sem conexão com o servidor. Verifique sua internet e tente de novo.",
   rate_limited: "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.",
   not_configured: "O login ainda não está disponível neste momento. Tente novamente mais tarde.",
-  social_unconfigured: "O login com Google e Apple ainda não está disponível. Entre com e-mail e senha.",
-  redirect: "O login com Google/Apple precisa que o app esteja hospedado em um endereço https (configure AUTH_REDIRECT_URL).",
+  social_unconfigured: "O login com Google ainda não está disponível. Entre com e-mail e senha.",
+  redirect: "O login com Google precisa que o app esteja hospedado em um endereço https (configure AUTH_REDIRECT_URL).",
 };
 function LoginForm({ onAuthed, goForgot }) {
   const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
@@ -3243,7 +3350,6 @@ function AuthScreen({ theme, onAuthed }) {
     if (!r.ok) { setWait(""); setErr(AUTH_MSGS[r.code] || "Não foi possível iniciar o login agora. Tente de novo."); }
   };
   const demo = async () => { const r = await authProvider.signInDemo(); if (r.ok) onAuthed(r.session); };
-  const apple = <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.72 0-2.17.91-3.63.91-1.49 0-2.6-1.52-3.55-2.85C3.34 18.2 1.91 14.7 1.91 11.4c0-3.62 2.35-5.54 4.66-5.54 1.52 0 2.8.99 3.76.99.92 0 2.36-1.05 4.12-1.05.66 0 3.04.06 4.58 2.29-.12.08-2.74 1.6-2.74 4.78 0 3.78 3.31 5.08 3.34 5.12-.01.05-.52 1.79-1.67 3.18z" /></svg>;
   return (
     <AuthShell theme={theme}>
       <div className="auth-head">
@@ -3262,7 +3368,6 @@ function AuthScreen({ theme, onAuthed }) {
           <div className="auth-or"><span />ou<span /></div>
           <div className="auth-social">
             <Btn ghost className="w-full" disabled={!!wait} onClick={() => social("google")}><span aria-hidden="true" style={{ fontWeight: 700, fontSize: 16 }}>G</span>{wait === "google" ? "Abrindo o Google..." : "Continuar com Google"}</Btn>
-            <Btn ghost className="w-full" disabled={!!wait} onClick={() => social("apple")}>{apple}{wait === "apple" ? "Abrindo a Apple..." : "Continuar com Apple"}</Btn>
             <Err>{err}</Err>
           </div>
         </section>
