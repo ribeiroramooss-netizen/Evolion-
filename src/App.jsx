@@ -627,6 +627,8 @@ const CSS = `
  .crop-actions button{flex:1;padding:14px;border-radius:9999px;font-size:15px;font-weight:700;border:0;cursor:pointer}
  .crop-cancel{background:#27272A;color:#fff}
  .crop-save{color:#fff}
+ .rt .sync-spin{width:34px;height:34px;border-radius:9999px;border:3px solid rgba(255,255,255,.12);border-top-color:#FF5A1F;animation:syncspin .8s linear infinite}
+ @keyframes syncspin{to{transform:rotate(360deg)}}
 `;
 const IconBtn = ({ icon: I, label, className = "", filled, ...p }) => (
   <button type="button" aria-label={label} title={label} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:text-white ${filled ? "text-white" : "text-zinc-400"} ${className}`} {...p}><I size={20} fill={filled ? "currentColor" : "none"} /></button>
@@ -2226,12 +2228,26 @@ function Profile({ data, update, today, close, open }) {
   const g = useMemo(() => progressOf(data, today), [data, today]);
   const pr = data.profile;
   const [name, setName] = useState(pr.name), [weight, setWeight] = useState(pr.weight ? text(pr.weight) : ""), [height, setHeight] = useState(pr.height ? text(pr.height) : "");
-  const [profileMsg, setProfileMsg] = useState("");
-  const saveProfile = () => {
+  const [profileMsg, setProfileMsg] = useState(""), [birth, setBirth] = useState(pr.birth || ""), [birthErr, setBirthErr] = useState("");
+  const { account } = React.useContext(AccountCtx);
+  const liveAge = ageOf(birth), liveUnder = liveAge !== null && liveAge < MIN_AGE;
+  const saveProfile = async () => {
+    if (birth && ageOf(birth) === null) return setBirthErr("Informe uma data de nascimento válida.");
+    if (liveUnder) return setBirthErr("A idade mínima é 16 anos. Informe uma data de nascimento válida.");
+    setBirthErr("");
     const w = String(weight).trim() === "" ? null : num(weight), h = String(height).trim() === "" ? null : num(height);
     if ((w !== null && !(w >= 30 && w <= 300)) || (h !== null && !(h >= 100 && h <= 250))) return setProfileMsg("Informe peso entre 30 e 300 kg e altura entre 100 e 250 cm, ou deixe em branco.");
-    update((d) => ({ ...d, profile: { ...d.profile, name: name.trim().slice(0, 40), weight: w === null ? null : r1(w), height: h === null ? null : Math.round(h) } }));
-    setProfileMsg("Perfil salvo.");
+    const changed = !!birth && birth !== pr.birth;
+    if (changed && account && !account.demo && authProvider.isConfigured()) {
+      const r = await authProvider.updateBirth(birth);
+      if (!r.ok) return setBirthErr(r.code === "underage" ? "A idade mínima é 16 anos. Informe uma data de nascimento válida." : "Não foi possível salvar a data de nascimento agora. Tente de novo.");
+    }
+    const profile = { ...pr, name: name.trim().slice(0, 40), weight: w === null ? null : r1(w), height: h === null ? null : Math.round(h) };
+    if (birth) { profile.birth = birth; profile.age = ageOf(birth); }
+    const recalculated = !!(changed && profile.sex && profile.activity && profile.goal && profile.weight && profile.height && profile.age);
+    const t = recalculated ? calcTargets({ sexo: profile.sex, idade: profile.age, peso: profile.weight, altura: profile.height, atividade: profile.activity, objetivo: profile.goal }) : null;
+    update((d) => ({ ...d, profile: { ...d.profile, ...profile }, ...(t ? { kcalGoal: t.kcal, macroGoals: { protein: t.protein, carbs: t.carbs, fat: t.fat, fiber: t.fiber } } : {}) }));
+    setProfileMsg(changed ? (recalculated ? "Perfil salvo. Metas recalculadas com a nova idade." : "Perfil salvo. Idade atualizada. Para recalcular as metas, ajuste-as em Saúde > Dieta.") : "Perfil salvo.");
   };
   const stats = [["Hábitos concluídos", g.habits], ["Tarefas concluídas", g.tasks], ["Treinos concluídos", g.workouts], ["Metas atingidas", g.goals], ...(g.quitMarks ? [["Marcos de abstinência", g.quitMarks]] : [])];
   return (
@@ -2252,7 +2268,11 @@ function Profile({ data, update, today, close, open }) {
         <label className="block space-y-1 text-xs font-medium text-zinc-400">Seu nome
           <input className="field" aria-label="Seu nome" value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setProfileMsg(""); }} onKeyDown={(e) => { if (e.key === "Enter") saveProfile(); }} />
         </label>
-        {ageOf(pr.birth) !== null && <p className="text-xs text-zinc-400">Idade: <b className="text-white">{ageOf(pr.birth)} anos</b></p>}
+        <label className="block space-y-1 text-xs font-medium text-zinc-400">Data de nascimento
+          <input className="field" type="date" aria-label="Data de nascimento" value={birth} max={key(new Date())} onChange={(e) => { setBirth(e.target.value); setBirthErr(""); setProfileMsg(""); }} />
+        </label>
+        {liveAge !== null && !liveUnder && <p className="text-xs text-zinc-400">Idade: <b className="text-white">{liveAge} {liveAge === 1 ? "ano" : "anos"}</b></p>}
+        {(liveUnder || birthErr) && <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{birthErr || "A idade mínima é 16 anos. Informe uma data de nascimento válida."}</p>}
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1 text-xs font-medium text-zinc-400">Peso (kg)
             <input className="field" inputMode="decimal" aria-label="Peso (kg)" placeholder="70" value={weight} onChange={(e) => { setWeight(e.target.value); setProfileMsg(""); }} onKeyDown={(e) => { if (e.key === "Enter") saveProfile(); }} />
@@ -2899,6 +2919,41 @@ function AppMain({ prefs, setPrefs }) {
   const [sheet, setSheet] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(data)); setFailed(false); } catch (e) { setFailed(true); } }, [data]);
+  // nuvem: salva (com atraso curto) a cada mudança e puxa alterações de outro aparelho ao voltar para o app
+  const { account: cloudAcc } = React.useContext(AccountCtx);
+  const cloudOn = cloud.on(cloudAcc), cloudId = cloudAcc && cloudAcc.id;
+  const sync = useRef({ sig: null, prof: null, timer: null, busy: false }), latestData = useRef(data);
+  latestData.current = data;
+  const pushNow = async () => {
+    const c = sync.current; if (!cloudOn || c.busy) return;
+    const d = latestData.current, sig = JSON.stringify(d); if (sig === c.sig) return;
+    c.busy = true;
+    const ps = JSON.stringify(profileRow(cloudId, d)), r = await cloud.push(cloudId, d, ps !== c.prof);
+    c.busy = false;
+    if (r.ok) { c.sig = sig; c.prof = ps; lsSet(CLOUD_AT + cloudId, r.at); if (JSON.stringify(latestData.current) === sig) lsSet(CLOUD_DIRTY + cloudId, null); else pushNow(); }
+  };
+  const pullNewer = async () => {
+    if (!cloudOn || lsGet(CLOUD_DIRTY + cloudId) === "1" || sync.current.busy) return;
+    const r = await cloud.pull(cloudId); if (!r.ok || !r.row) return;
+    const at = lsGet(CLOUD_AT + cloudId); if (at && tms(r.row.updated_at) <= tms(at)) return;
+    try { const nd = normalize(r.row.data); if (r.profile && r.profile.onboarded) nd.profile.onboarded = true; sync.current.sig = JSON.stringify(nd); lsSet(CLOUD_AT + cloudId, r.row.updated_at); setData(nd); } catch (e) { /* ignora dado ilegível */ }
+  };
+  useEffect(() => {
+    if (!cloudOn) return undefined;
+    const c = sync.current, sig = JSON.stringify(data);
+    if (c.sig === null) { c.sig = lsGet(CLOUD_DIRTY + cloudId) === "1" ? "" : sig; c.prof = JSON.stringify(profileRow(cloudId, data)); }
+    if (sig !== c.sig) { lsSet(CLOUD_DIRTY + cloudId, "1"); clearTimeout(c.timer); c.timer = setTimeout(pushNow, 1200); }
+    return () => clearTimeout(c.timer);
+  }, [data]);
+  useEffect(() => {
+    if (!cloudOn) return undefined;
+    cloudFlush = pushNow;
+    const vis = () => { if (document.visibilityState === "hidden") pushNow(); else pullNewer(); };
+    const on = () => { pushNow(); pullNewer(); };
+    document.addEventListener("visibilitychange", vis); window.addEventListener("online", on); window.addEventListener("pagehide", pushNow);
+    const t = setInterval(() => { if (lsGet(CLOUD_DIRTY + cloudId) === "1") pushNow(); }, 20000);
+    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", on); window.removeEventListener("pagehide", pushNow); clearInterval(t); cloudFlush = null; };
+  }, [cloudOn, cloudId]);
   useEffect(() => { const t = setInterval(() => setToday(key(new Date())), 30000); return () => clearInterval(t); }, []);
   const previous = useRef(today);
   useEffect(() => { const old = previous.current; previous.current = today; setDay((d) => d === old ? today : d); }, [today]);
@@ -2977,6 +3032,15 @@ const ENV = {
 const ENABLE_DEMO_MODE = ENV.ENABLE_DEMO_MODE === true || ENV.ENABLE_DEMO_MODE === "true"; // padrão: desligado
 const TERMS_VERSION = "1.0";
 const MIN_AGE = 16; // idade mínima (LGPD / política do app); o gatilho SQL aplica a mesma regra no servidor
+// acesso antecipado: código de convite exigido só no PRIMEIRO cadastro (e-mail ou Google); quem já tem conta entra sem código
+const INVITE_CODE = "EVOLIONVIP";
+const INVITE_MSG = "Código inválido. O Evolion está em acesso antecipado — peça seu convite no Instagram @evolion.app";
+const inviteOk = (v) => String(v || "").trim().toUpperCase() === INVITE_CODE;
+const InviteField = ({ value, onChange }) => (
+  <label className="block space-y-1 text-xs font-medium text-zinc-400">Código de Convite
+    <input className="field" id="invite-code" aria-label="Código de Convite" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={30} placeholder="Seu código" value={value} onChange={(e) => onChange(e.target.value)} />
+  </label>
+);
 const AGE_MSG = "O Evolion é permitido apenas para maiores de 16 anos. Que pena! Volte quando completar a idade mínima.";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const normEmail = (e) => String(e || "").trim().toLowerCase();
@@ -3083,6 +3147,14 @@ const supabaseAuthProvider = {
     const { error } = await sb.auth.signInWithOAuth({ provider: kind, options: { redirectTo } });
     return error ? { ok: false, code: failCode(error) } : { ok: true, redirecting: true };
   },
+  async updateBirth(birth) {
+    const sb = getSb(); if (!sb) return { ok: false, code: "not_configured" };
+    const age = ageOf(birth); if (age === null || age < MIN_AGE) return { ok: false, code: "underage" };
+    const { data } = await sb.auth.getSession(), user = data && data.session && data.session.user;
+    if (!user) return { ok: false, code: "no_session" };
+    const { error } = await sb.from("profiles").update({ birth_date: birth }).eq("id", user.id);
+    return error ? { ok: false, code: error.code === "23514" ? "underage" : failCode(error) } : { ok: true };
+  },
   async completeSocialProfile({ birth }) {
     const sb = getSb(); if (!sb) return { ok: false, code: "not_configured" };
     const age = ageOf(birth); if (age === null || age < MIN_AGE) return { ok: false, code: "underage" };
@@ -3130,7 +3202,7 @@ const seedProfile = (sess) => {
   if (!sess || sess.demo) return;
   let d;
   try { const raw = lsGet(STORE); d = raw ? normalize(JSON.parse(raw)) : emptyData(); } catch (e) { return; }
-  const profile = { ...d.profile, name: d.profile.name || sess.name || "", birth: sess.birth || d.profile.birth || "" };
+  const profile = { ...d.profile, name: d.profile.name || sess.name || "", birth: d.profile.birth || sess.birth || "" };
   lsSet(STORE, JSON.stringify({ ...d, profile }));
 };
 const AccountCtx = React.createContext({ account: null, signOut: () => {}, deleteAccount: () => {} });
@@ -3257,10 +3329,11 @@ function LoginForm({ onAuthed, goForgot }) {
   );
 }
 function SignupForm({ onAuthed, onLegal, onConfirmSent }) {
-  const [name, setName] = useState(""), [birth, setBirth] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [consent, setConsent] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState(""), [name, setName] = useState(""), [birth, setBirth] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [consent, setConsent] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const age = ageOf(birth), under = age !== null && age < MIN_AGE;
   const submit = async () => {
     if (busy) return;
+    if (!inviteOk(invite)) return setErr(INVITE_MSG);
     if (!name.trim()) return setErr("Informe seu nome.");
     if (age === null) return setErr("Informe uma data de nascimento válida.");
     if (under) return setErr(AGE_MSG);
@@ -3276,6 +3349,7 @@ function SignupForm({ onAuthed, onLegal, onConfirmSent }) {
   };
   return (
     <div className="space-y-3">
+      <InviteField value={invite} onChange={(v) => { setInvite(v); setErr(""); }} />
       <label className="block space-y-1 text-xs font-medium text-zinc-400">Nome
         <input className="field" autoComplete="name" maxLength={40} aria-label="Nome" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} />
       </label>
@@ -3378,9 +3452,10 @@ function AuthScreen({ theme, onAuthed }) {
   );
 }
 function SocialProfileScreen({ theme, session, onDone, onCancel }) {
-  const [birth, setBirth] = useState(""), [consent, setConsent] = useState(false), [err, setErr] = useState(""), [legal, setLegal] = useState(null), [busy, setBusy] = useState(false);
+  const [invite, setInvite] = useState(""), [birth, setBirth] = useState(""), [consent, setConsent] = useState(false), [err, setErr] = useState(""), [legal, setLegal] = useState(null), [busy, setBusy] = useState(false);
   const age = ageOf(birth), under = age !== null && age < MIN_AGE;
   const go = async () => {
+    if (!inviteOk(invite)) return setErr(INVITE_MSG);
     if (age === null) return setErr("Informe uma data de nascimento válida.");
     if (under) return setErr(AGE_MSG);
     if (!consent) return;
@@ -3394,6 +3469,7 @@ function SocialProfileScreen({ theme, session, onDone, onCancel }) {
       <div className="auth-head"><EvoLogo /></div>
       <h2 className="text-lg font-bold">Quase lá{session.name ? `, ${session.name}` : ""}</h2>
       <p className="text-sm text-zinc-400">Para liberar o app, precisamos só da sua data de nascimento e do aceite dos termos.</p>
+      <InviteField value={invite} onChange={(v) => { setInvite(v); setErr(""); }} />
       <label className="block space-y-1 text-xs font-medium text-zinc-400">Data de nascimento
         <input className="field" type="date" aria-label="Data de nascimento" value={birth} max={key(new Date())} onChange={(e) => { setBirth(e.target.value); setErr(""); }} />
       </label>
@@ -3428,6 +3504,90 @@ function DeleteAccountSheet({ step, close, open }) {
   );
 }
 
+/* ---------- sincronização na nuvem (Supabase) ---------- */
+// perfil nas colunas de public.profiles; estado completo (hábitos, progresso, tarefas, metas...) em public.user_data
+const CLOUD_AT = "rotina-pb:cloudat:", CLOUD_DIRTY = "rotina-pb:dirty:";
+const hasContent = (d) => !!d.profile.onboarded || ["habits", "tasks", "goals", "meals", "txs", "plans"].some((k) => d[k].length > 0);
+const tms = (v) => { const t = Date.parse(v); return Number.isNaN(t) ? 0 : t; };
+const profileRow = (uid, d) => {
+  const p = d.profile, r = { id: uid, full_name: p.name || null, avatar: p.avatar || null, sex: p.sex || null, weight: p.weight, height: p.height, activity: p.activity || null, goal: p.goal || null, focus: p.focus || null, sport: p.sport || null, kcal_goal: d.kcalGoal, water_goal: d.waterGoal, onboarded: !!p.onboarded };
+  const a = p.birth ? ageOf(p.birth) : null;
+  if (a !== null && a >= MIN_AGE) r.birth_date = p.birth;
+  return r;
+};
+const cloud = {
+  on: (s) => !!(s && !s.demo && s.id && authProvider.isConfigured()),
+  async pull(uid) {
+    const sb = getSb(); if (!sb) return { ok: false };
+    try {
+      const [a, b] = await Promise.all([sb.from("profiles").select("*").eq("id", uid).maybeSingle(), sb.from("user_data").select("data,updated_at").eq("user_id", uid).maybeSingle()]);
+      if (a.error || b.error) return { ok: false };
+      return { ok: true, profile: a.data || null, row: b.data || null };
+    } catch (e) { return { ok: false }; }
+  },
+  async push(uid, d, withProfile) {
+    const sb = getSb(); if (!sb) return { ok: false };
+    try {
+      const r = await sb.from("user_data").upsert({ user_id: uid, data: d }, { onConflict: "user_id" }).select("updated_at").single();
+      if (r.error) return { ok: false };
+      if (withProfile) { const p = await sb.from("profiles").upsert(profileRow(uid, d), { onConflict: "id" }); if (p.error) return { ok: false }; }
+      return { ok: true, at: (r.data && r.data.updated_at) || new Date().toISOString() };
+    } catch (e) { return { ok: false }; }
+  },
+};
+const fromProfileRow = (base, row) => {
+  const n = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const d = { ...base, profile: { ...base.profile, name: row.full_name || base.profile.name, avatar: row.avatar || base.profile.avatar, birth: row.birth_date || base.profile.birth, sex: row.sex || base.profile.sex, weight: n(row.weight) ?? base.profile.weight, height: n(row.height) ?? base.profile.height, activity: row.activity || base.profile.activity, goal: row.goal || base.profile.goal, focus: row.focus || base.profile.focus, sport: row.sport || base.profile.sport, onboarded: true } };
+  if (n(row.kcal_goal)) d.kcalGoal = n(row.kcal_goal);
+  if (n(row.water_goal)) d.waterGoal = n(row.water_goal);
+  const a = ageOf(d.profile.birth); if (a !== null) d.profile.age = a;
+  return normalize(d);
+};
+// ao entrar (qualquer aparelho): consulta a nuvem antes de abrir o app. Perfil já existe => pula o onboarding.
+const cloudBoot = async (s) => {
+  const uid = s.id, pull = await cloud.pull(uid);
+  const raw = lsGet(STORE); let local = null;
+  try { local = raw ? normalize(JSON.parse(raw)) : null; } catch (e) { local = null; }
+  const localHas = !!(local && hasContent(local));
+  if (!pull.ok) return localHas ? { ok: true, offline: true } : { ok: false };
+  const at = lsGet(CLOUD_AT + uid), dirty = lsGet(CLOUD_DIRTY + uid) === "1", row = pull.row, prof = pull.profile;
+  const save = (d, when) => { lsSet(STORE, JSON.stringify(d)); if (when) lsSet(CLOUD_AT + uid, when); lsSet(CLOUD_DIRTY + uid, null); };
+  const upload = async (d) => { const r = await cloud.push(uid, d, true); if (r.ok) { lsSet(CLOUD_AT + uid, r.at); lsSet(CLOUD_DIRTY + uid, null); } else lsSet(CLOUD_DIRTY + uid, "1"); };
+  let remote = null;
+  if (row) { try { remote = normalize(row.data); } catch (e) { remote = null; } }
+  if (remote) {
+    if (prof && prof.onboarded) remote.profile.onboarded = true;
+    if (dirty && localHas) { // edições feitas neste aparelho sem conexão: valem sobre a nuvem
+      lsSet(STORE + ":recuperacao-nuvem", JSON.stringify(remote));
+      await upload(local); return { ok: true };
+    }
+    if (localHas && !at && raw) lsSet(STORE + ":recuperacao-local", raw); // primeiro acesso deste aparelho: a nuvem vence, o local fica guardado
+    if (!at || tms(row.updated_at) > tms(at) || !localHas) save(remote, row.updated_at);
+    return { ok: true };
+  }
+  if (prof && prof.onboarded) { // perfil existe na nuvem mas ainda sem estado: monta a partir das colunas
+    const d = fromProfileRow(local || emptyData(), prof); save(d); await upload(d); return { ok: true };
+  }
+  if (localHas) await upload(local); // conta criada antes da sincronização: sobe o que já existe
+  return { ok: true };
+};
+let cloudFlush = null;
+function SyncScreen({ theme, state, onRetry, onSignOut }) {
+  return (
+    <div className={`rt${theme === "light" ? " light" : ""} flex justify-center sm:p-4`}>
+      <style>{CSS}</style>
+      <div className="phone glow auth-bg relative flex h-full w-full max-w-md flex-col items-center justify-center gap-4 overflow-hidden p-8 text-center sm:rounded-3xl">
+        {state === "error" ? <>
+          <h1 className="text-xl font-semibold">Não conseguimos carregar seus dados</h1>
+          <p className="text-sm text-zinc-400">Verifique sua conexão e tente novamente. Seus dados continuam salvos na sua conta.</p>
+          <Btn className="w-full" onClick={onRetry}>Tentar de novo</Btn>
+          <button type="button" className="ob-skip" onClick={onSignOut}>Sair da conta</button>
+        </> : <><div className="sync-spin" aria-hidden="true" /><p role="status" className="text-sm text-zinc-400">Sincronizando seus dados...</p></>}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [splash, setSplash] = useState(true);
   const [session, setSession] = useState(undefined); // undefined = verificando a sessão
@@ -3435,6 +3595,7 @@ export default function App() {
   const [locked, setLocked] = useState(() => !!readLock());
   const [prefs, setPrefsState] = useState(readPrefs);
   const cur = useRef(undefined);
+  const [syncSt, setSyncSt] = useState({ id: null, state: "idle" }), [syncTick, setSyncTick] = useState(0);
   const setPrefs = (patch) => setPrefsState((old) => { const next = { ...old, ...patch }; writePrefs(next); return next; });
   // prepara os dados da conta antes de abrir o app (cofre por conta + nome/idade no perfil)
   const activate = (s) => { if (!s || s.needsProfile) return; dataAttach(s.id); seedProfile(s); };
@@ -3457,7 +3618,15 @@ export default function App() {
     });
     return () => { alive = false; if (off) off(); };
   }, []);
-  const signOut = async () => { await authProvider.signOut(); dataDetach(); cur.current = null; setSession(null); setLocked(false); };
+  const sid = session && session.id, sneeds = session && session.needsProfile;
+  useEffect(() => {
+    if (!session || sneeds) return undefined;
+    if (!cloud.on(session)) { setSyncSt({ id: sid, state: "ready" }); return undefined; }
+    let alive = true; setSyncSt({ id: sid, state: "loading" });
+    cloudBoot(session).then((r) => { if (alive) setSyncSt({ id: sid, state: r.ok ? "ready" : "error" }); });
+    return () => { alive = false; };
+  }, [sid, sneeds, syncTick]);
+  const signOut = async () => { if (cloudFlush) { try { await Promise.race([cloudFlush(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* segue */ } } await authProvider.signOut(); dataDetach(); cur.current = null; setSession(null); setLocked(false); };
   const deleteAccount = async () => {
     const r = await authProvider.deleteAccount(cur.current);
     if (!r.ok) return r;
@@ -3471,6 +3640,7 @@ export default function App() {
         : !session ? <AuthScreen theme={prefs.theme} onAuthed={enter} />
         : session.needsProfile ? <SocialProfileScreen theme={prefs.theme} session={session} onDone={enter} onCancel={signOut} />
         : locked ? <LockScreen theme={prefs.theme} onUnlock={() => setLocked(false)} />
+        : syncSt.id !== session.id || syncSt.state !== "ready" ? <SyncScreen theme={prefs.theme} state={syncSt.id === session.id ? syncSt.state : "loading"} onRetry={() => setSyncTick((n) => n + 1)} onSignOut={signOut} />
         : <AppMain key={session.id} prefs={prefs} setPrefs={setPrefs} />}
       {splash && <Splash onDone={() => setSplash(false)} />}
     </AccountCtx.Provider>
